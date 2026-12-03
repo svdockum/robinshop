@@ -1,13 +1,19 @@
+/** Saldo van een huishouden (public.household_balance). Weken lopen van maandag t/m zondag. */
 export interface Balance {
   year_budget: number
-  month_allowance: number
-  month_budget: number
+  /** Tegoed dat er elke week bij komt (jaarbudget ÷ 52). */
+  week_allowance: number
+  /** Tegoed van deze week, inclusief een voorschot van volgende week. */
+  week_budget: number
+  /** Wat er van het tegoed van deze week nog over is (telt af bij elke scan). */
+  week_left: number
   accrued: number
-  advance_this_month: number
-  advance_last_month: boolean
-  next_month_allowance: number
+  advance_this_week: number
+  advance_last_week: boolean
+  next_week_allowance: number
   spent_year: number
-  spent_month: number
+  spent_week: number
+  /** Saldo: alles wat je nu kunt gebruiken, inclusief doorgeschoven punten. */
   available: number
   can_advance: boolean
 }
@@ -29,7 +35,7 @@ export interface Overview {
   members?: { name: string | null, age: number }[]
   balance?: Balance
   visit?: { id: string, started_at: string, items: VisitItem[], points: number } | null
-  categories?: { id: string, name: string, color: string, spent_month: number }[]
+  categories?: { id: string, name: string, color: string, spent_week: number }[]
 }
 
 /** Gedeelde stand van het huishouden: saldo, bezoek, mandje. Eén RPC, overal hergebruikt. */

@@ -150,7 +150,7 @@ export function useScanFlow() {
     }
   }
 
-  /** "Gebruik mijn budget van volgende maand" na een te-weinig-melding. */
+  /** "Gebruik mijn budget van volgende week" na een te-weinig-melding. */
   async function useAdvance() {
     const r = state.value.result
     if (r?.kind !== 'insufficient') return

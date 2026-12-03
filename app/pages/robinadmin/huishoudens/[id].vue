@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AdminHouseholdDetail, AdminVisit } from '~/types/admin'
-import { yearBudget } from '~/utils/budget'
+import { weekAllowance, yearBudget } from '~/utils/budget'
 import { formatDateTime, formatPoints, pointsLabel } from '~/utils/format'
 
 definePageMeta({ layout: 'admin' })
@@ -169,7 +169,7 @@ const STATUS: Record<string, string> = { open: 'In de winkel', closed: 'Afgerond
           <div>
             <label class="label" for="h-start">Startmaand</label>
             <input id="h-start" v-model="form.start_month" class="input" type="month" required>
-            <p class="mt-1 text-xs">Vanaf deze maand bouwt het huishouden eetpunten op.</p>
+            <p class="mt-1 text-xs">Vanaf de week met de 1e van deze maand komen er elke maandag eetpunten bij.</p>
           </div>
         </div>
 
@@ -186,7 +186,7 @@ const STATUS: Record<string, string> = { open: 'In de winkel', closed: 'Afgerond
         </fieldset>
 
         <div class="rounded-2xl bg-beige p-4">
-          <p>Berekend jaarbudget: <strong>{{ pointsLabel(computedBudget) }}</strong> (ongeveer {{ formatPoints(Math.round(computedBudget / 12)) }} per maand)</p>
+          <p>Berekend jaarbudget: <strong>{{ pointsLabel(computedBudget) }}</strong> ({{ formatPoints(weekAllowance(computedBudget)) }} per week)</p>
           <label class="mt-3 flex items-center gap-2">
             <input v-model="form.manual" type="checkbox" class="h-5 w-5 accent-groen">
             <span>Handmatig jaarbudget gebruiken</span>
@@ -195,7 +195,7 @@ const STATUS: Record<string, string> = { open: 'In de winkel', closed: 'Afgerond
             <label class="label" for="h-override">Jaarbudget</label>
             <input id="h-override" v-model.number="form.budget_override" class="input w-48" type="number" min="0">
           </div>
-          <p class="mt-3 font-semibold">Dit huishouden krijgt {{ pointsLabel(effectiveBudget) }} per jaar.</p>
+          <p class="mt-3 font-semibold">Dit huishouden krijgt {{ pointsLabel(effectiveBudget) }} per jaar, {{ pointsLabel(weekAllowance(effectiveBudget)) }} per week.</p>
         </div>
 
         <div>
@@ -213,8 +213,8 @@ const STATUS: Record<string, string> = { open: 'In de winkel', closed: 'Afgerond
         <section v-if="detail.balance" class="card-groen">
           <p class="text-sm font-semibold">Saldo</p>
           <p class="font-display text-5xl">{{ formatPoints(detail.balance.available) }}</p>
-          <p class="text-sm">Deze maand {{ formatPoints(detail.balance.spent_month) }} van {{ formatPoints(detail.balance.month_budget) }} gebruikt</p>
-          <p v-if="detail.balance.advance_this_month" class="mt-1 text-sm">Voorschot van volgende maand gebruikt (+{{ formatPoints(detail.balance.advance_this_month) }})</p>
+          <p class="text-sm">Deze week {{ formatPoints(detail.balance.spent_week) }} gebruikt, nog {{ formatPoints(detail.balance.week_left) }} van {{ formatPoints(detail.balance.week_budget) }} over</p>
+          <p v-if="detail.balance.advance_this_week" class="mt-1 text-sm">Voorschot van volgende week gebruikt (+{{ formatPoints(detail.balance.advance_this_week) }})</p>
         </section>
 
         <section class="card">

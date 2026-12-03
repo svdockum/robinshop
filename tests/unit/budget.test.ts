@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { pointsForAge, yearBudget } from '~/utils/budget'
+import { pointsForAge, weekAllowance, yearBudget } from '~/utils/budget'
 
 describe('budget (gelijk aan de database)', () => {
   test('punten per leeftijd', () => {
@@ -15,15 +15,21 @@ describe('budget (gelijk aan de database)', () => {
   test('lege of ongeldige leeftijd telt niet', () => {
     expect(yearBudget([{ age: Number.NaN }], null)).toBe(0)
   })
+  test('weektegoed = jaarbudget ÷ 52 (140, 120, 100 per persoon)', () => {
+    expect([7280, 6240, 5200, 31200].map(weekAllowance)).toEqual([140, 120, 100, 600])
+  })
+  test('handmatig jaarbudget: afgerond weektegoed', () => {
+    expect(weekAllowance(1200)).toBe(23)
+  })
 })
 
 describe('balanceBeforeScan (waar het saldo vanaf telt)', () => {
   test('gewone scan: saldo + punten', async () => {
     const { balanceBeforeScan } = await import('~/utils/budget')
-    expect(balanceBeforeScan({ after: 28585, points: 1, advanceUsed: false, advanceThisMonth: 0 })).toBe(28586)
+    expect(balanceBeforeScan({ after: 28585, points: 1, advanceUsed: false, advanceThisWeek: 0 })).toBe(28586)
   })
   test('scan met voorschot: het voorschot hoorde er vóór de scan nog niet bij', async () => {
     const { balanceBeforeScan } = await import('~/utils/budget')
-    expect(balanceBeforeScan({ after: 4, points: 5, advanceUsed: true, advanceThisMonth: 8 })).toBe(1)
+    expect(balanceBeforeScan({ after: 4, points: 5, advanceUsed: true, advanceThisWeek: 8 })).toBe(1)
   })
 })

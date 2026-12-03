@@ -2,7 +2,7 @@
 export type IconName =
   | 'check' | 'cross' | 'gate' | 'phone-scan' | 'qr' | 'wallet' | 'calendar-next' | 'question'
   | 'stack' | 'clock' | 'wifi-off' | 'bag' | 'card' | 'hand-back' | 'basket' | 'arrow-right' | 'plus' | 'minus' | 'edit'
-  | 'info' | 'home' | 'scan' | 'calendar' | 'refresh' | 'keyboard' | 'torch' | 'camera' | 'camera-off' | 'chevron-down'
+  | 'info' | 'home' | 'scan' | 'calendar' | 'calendar-week' | 'refresh' | 'keyboard' | 'torch' | 'camera' | 'camera-off' | 'chevron-down'
   | 'staff' | 'store' | 'exit'
   | 'carrot' | 'apple' | 'milk' | 'wheat' | 'bread' | 'bean' | 'leaf' | 'utensils'
 </script>
@@ -85,6 +85,9 @@ defineProps<{ name: IconName, label?: string }>()
     </template>
     <template v-else-if="name === 'calendar'">
       <rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+    </template>
+    <template v-else-if="name === 'calendar-week'">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="M9.5 13h5l-3 5" />
     </template>
     <template v-else-if="name === 'refresh'"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></template>
     <template v-else-if="name === 'keyboard'">

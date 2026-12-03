@@ -33,8 +33,8 @@ insert into public.household_members (household_id, name, age) values
   ('20000000-0000-0000-0000-000000000001', 'Can', 8),
   ('20000000-0000-0000-0000-000000000001', 'Lina', 5);
 
--- Klein huishouden om "te weinig punten" en het voorschot te testen: 1 volwassene, start deze maand.
+-- Klein huishouden om "te weinig punten" en het voorschot te testen: 1 volwassene, 10 punten per week.
 insert into public.households (id, name, start_month, budget_override, card_code) values
-  ('20000000-0000-0000-0000-000000000002', 'Familie de Vries', date_trunc('month', now() at time zone 'Europe/Amsterdam')::date, 120, 'DEMO-DEVRIES-PAS-0002');
+  ('20000000-0000-0000-0000-000000000002', 'Familie de Vries', date_trunc('month', now() at time zone 'Europe/Amsterdam')::date, 520, 'DEMO-DEVRIES-PAS-0002');
 insert into public.household_members (household_id, name, age) values
   ('20000000-0000-0000-0000-000000000002', 'Sanne', 34);

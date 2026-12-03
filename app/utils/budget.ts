@@ -13,7 +13,12 @@ export function yearBudget(members: { age: number }[], override: number | null |
   return members.reduce((sum, m) => sum + pointsForAge(m.age), 0)
 }
 
+/** Weektegoed: jaarbudget ÷ 52, zelfde als public.week_allowance in de database. */
+export function weekAllowance(yearBudget: number): number {
+  return Math.round(yearBudget / 52)
+}
+
 /** Saldo vlak vóór een scan, zodat het zichtbaar naar het nieuwe saldo kan aftellen. */
-export function balanceBeforeScan(r: { after: number, points: number, advanceUsed: boolean, advanceThisMonth: number }): number {
-  return r.after + r.points - (r.advanceUsed ? r.advanceThisMonth : 0)
+export function balanceBeforeScan(r: { after: number, points: number, advanceUsed: boolean, advanceThisWeek: number }): number {
+  return r.after + r.points - (r.advanceUsed ? r.advanceThisWeek : 0)
 }

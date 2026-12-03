@@ -39,14 +39,14 @@ export type Database = {
                   ]
                 },"advances": {
                   Row: {
-                    "amount": number,"created_at": string,"household_id": string,"month": string
+                    "amount": number,"created_at": string,"household_id": string,"week": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"created_at"?: string,"household_id": string,"month": string
+                    "amount": number,"created_at"?: string,"household_id": string,"week": string
                   }
                   Update: {
-                    "amount"?: number,"created_at"?: string,"household_id"?: string,"month"?: string
+                    "amount"?: number,"created_at"?: string,"household_id"?: string,"week"?: string
                   }
                   Relationships: [
                     {
@@ -250,8 +250,8 @@ isOneToOne: false
 "is_admin_or_server":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
-"month_allowance":
-{ Args: { "budget": number,"m": number }; Returns: number
+"iso_year_start":
+{ Args: { "y": number }; Returns: string
                            },
 "my_household_id":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -276,6 +276,9 @@ isOneToOne: false
                            },
 "start_visit":
 { Args: { "p_household": string,"p_scan_point": string,"p_user"?: string }; Returns: Json
+                           },
+"week_allowance":
+{ Args: { "budget": number }; Returns: number
                            }
           }
           Enums: {

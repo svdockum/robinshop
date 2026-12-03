@@ -1,10 +1,10 @@
--- Eetpuntenlogica: budget, maandtegoed, doorschuiven, voorschot en registreren van scans.
+-- Eetpuntenlogica: budget, weektegoed, doorschuiven, voorschot en registreren van scans.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(70);
 
 -- ---------------------------------------------------------------------------
--- Punten per leeftijd en maandtegoed
+-- Punten per leeftijd en weektegoed
 -- ---------------------------------------------------------------------------
 select is(points_for_age(40), 7280, '13+ krijgt 7.280 punten per jaar');
 select is(points_for_age(13), 7280, '13 jaar krijgt 7.280');
@@ -14,10 +14,14 @@ select is(points_for_age(8), 5200, '8 jaar krijgt 5.200');
 select is(points_for_age(4), 5200, '4 jaar krijgt 5.200');
 select is(points_for_age(3), 0, '3 jaar krijgt 0');
 
-select is(month_allowance(7280, 1), 606, 'januari van 7.280 = 606');
-select is(month_allowance(7280, 2), 607, 'februari van 7.280 = 607');
-select is((select sum(month_allowance(7280, m))::int from generate_series(1, 12) m), 7280, '12 maanden tellen op tot het jaarbudget');
-select is(month_allowance(31200, 7), 2600, '31.200 per jaar = 2.600 per maand');
+select is(week_allowance(7280), 140, '13+ krijgt 140 per week');
+select is(week_allowance(6240), 120, '9 t/m 12 krijgt 120 per week');
+select is(week_allowance(5200), 100, '4 t/m 8 krijgt 100 per week');
+select is(week_allowance(31200), 600, '31.200 per jaar = 600 per week');
+select is(week_allowance(1200), 23, 'handmatig 1.200 per jaar = 23 per week (afgerond)');
+
+select is(iso_year_start(2026), '2025-12-29'::date, 'jaar 2026 begint op maandag 29 december 2025 (week 1)');
+select is(iso_year_start(2027), '2027-01-04'::date, 'jaar 2027 begint op maandag 4 januari 2027 (week 1)');
 
 -- ---------------------------------------------------------------------------
 -- Testdata
@@ -39,7 +43,7 @@ insert into scan_points (id, slug, name, kind) values
   ('00000000-0000-0000-0000-00000000e001', 'test-in', 'Testingang', 'entrance'),
   ('00000000-0000-0000-0000-00000000e002', 'test-uit', 'Testkassa', 'checkout');
 
--- h1: familie met 2 volwassenen, kind 12, kinderen 8 en 5 → 31.200
+-- h1: familie met 2 volwassenen, kind 12, kinderen 8 en 5 → 31.200 per jaar, 600 per week
 insert into households (id, name, start_month, auth_user_id) values
   ('00000000-0000-0000-0000-0000000000b1', 'Familie Test', '2026-01-01', '00000000-0000-0000-0000-0000000000a1');
 insert into household_members (household_id, name, age) values
@@ -58,61 +62,85 @@ insert into household_members (household_id, age) values ('00000000-0000-0000-00
 select is(household_year_budget('00000000-0000-0000-0000-0000000000b9'), 12000, 'handmatig jaarbudget overschrijft de berekening');
 
 -- ---------------------------------------------------------------------------
--- Saldo met vaste datums
+-- Saldo met vaste datums (weken van maandag t/m zondag, Europe/Amsterdam)
 -- ---------------------------------------------------------------------------
--- h3: start januari, 1000 punten besteed in februari
+-- h3: start januari, 1000 punten besteed op dinsdag 10 februari
 insert into households (id, name, start_month, budget_override) values
   ('00000000-0000-0000-0000-0000000000b3', 'Familie Doorschuif', '2026-01-01', 31200);
 insert into visits (id, household_id, entrance_id, started_at, ended_at, status) values
   ('00000000-0000-0000-0000-0000000d0003', '00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-00000000e001', '2026-02-10 10:00+01', '2026-02-10 10:30+01', 'closed');
 insert into scans (visit_id, household_id, product_id, points, quantity, created_at) values
-  ('00000000-0000-0000-0000-0000000d0003', '00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-00000000f001', 1000, 1, '2026-02-10 10:05+01'),
-  -- 31 dec 23:30 UTC = 1 jan 00:30 Amsterdam: telt in 2027
-  ('00000000-0000-0000-0000-0000000d0003', '00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-00000000f001', 5, 1, '2026-12-31 23:30+00');
+  ('00000000-0000-0000-0000-0000000d0003', '00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-00000000f001', 1000, 1, '2026-02-10 10:05+01');
 
-select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-03-15 12:00+01')->>'accrued')::int, 7800, 'maart: opgebouwd jan t/m mrt = 7.800');
-select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-03-15 12:00+01')->>'available')::int, 6800, 'maart: saldo 7.800 - 1.000 = 6.800 (doorgeschoven)');
-select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-03-15 12:00+01')->>'spent_month')::int, 0, 'maart: deze maand nog niets besteed');
-select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-02-20 12:00+01')->>'spent_month')::int, 1000, 'februari: 1.000 besteed deze maand');
-select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2027-01-10 12:00+01')->>'accrued')::int, 2600, 'nieuw jaar: alleen januari opgebouwd');
-select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2027-01-10 12:00+01')->>'spent_year')::int, 5, 'nieuw jaar: scans van 2026 tellen niet, die van 1 jan 00:30 (Amsterdam) wel');
+-- h7: scans rond de jaargrens (2027 begint op maandag 4 januari 00:00 Amsterdam)
+insert into households (id, name, start_month, budget_override) values
+  ('00000000-0000-0000-0000-0000000000b7', 'Familie Jaargrens', '2026-01-01', 31200);
+insert into visits (id, household_id, entrance_id, started_at, ended_at, status) values
+  ('00000000-0000-0000-0000-0000000d0007', '00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-00000000e001', '2027-01-03 22:00+00', '2027-01-04 00:00+00', 'closed');
+insert into scans (visit_id, household_id, product_id, points, quantity, created_at) values
+  -- zondag 3 jan 22:30 UTC = 23:30 Amsterdam: nog het oude jaar
+  ('00000000-0000-0000-0000-0000000d0007', '00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-00000000f001', 7, 1, '2027-01-03 22:30+00'),
+  -- zondag 3 jan 23:30 UTC = maandag 4 jan 00:30 Amsterdam: telt in het nieuwe jaar
+  ('00000000-0000-0000-0000-0000000d0007', '00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-00000000f001', 5, 1, '2027-01-03 23:30+00');
 
--- h4: start in november
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-03-15 12:00+01')->>'accrued')::int, 6600, 'zondag 15 maart: 11 weken opgebouwd = 6.600');
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-03-15 12:00+01')->>'available')::int, 5600, 'zondag 15 maart: saldo 6.600 - 1.000 = 5.600 (doorgeschoven)');
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-03-15 12:00+01')->>'spent_week')::int, 0, '15 maart: deze week nog niets besteed');
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-03-15 12:00+01')->>'week_left')::int, 600, '15 maart: nog 600 over deze week');
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-02-12 12:00+01')->>'spent_week')::int, 1000, 'donderdag 12 februari: 1.000 besteed deze week');
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-02-12 12:00+01')->>'week_left')::int, 0, '12 februari: meer dan het weekbudget gebruikt, deze week niets meer over');
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-02-12 12:00+01')->>'available')::int, 3200, '12 februari: 7 weken (4.200) - 1.000 = 3.200, het saldo blijft wel bruikbaar');
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-02-09 00:00+01')->>'spent_week')::int, 1000, 'maandag 9 februari 00:00: hoort bij dezelfde week');
+select is((household_balance('00000000-0000-0000-0000-0000000000b3', '2026-02-08 23:59+01')->>'spent_week')::int, 0, 'zondag 8 februari 23:59: vorige week');
+select is((household_balance('00000000-0000-0000-0000-0000000000b7', '2027-01-06 12:00+01')->>'accrued')::int, 600, 'nieuw jaar: alleen week 1 opgebouwd');
+select is((household_balance('00000000-0000-0000-0000-0000000000b7', '2027-01-06 12:00+01')->>'spent_year')::int, 5, 'nieuw jaar: scans van vóór maandag 4 jan 00:00 (Amsterdam) tellen niet');
+select is((household_balance('00000000-0000-0000-0000-0000000000b7', '2026-12-30 12:00+01')->>'spent_year')::int, 7, 'oud jaar: zondagavond 3 januari hoort nog bij 2026');
+
+-- h4: startmaand november → opbouw vanaf de week met 1 november (maandag 26 oktober)
 insert into households (id, name, start_month, budget_override) values
   ('00000000-0000-0000-0000-0000000000b4', 'Familie November', '2026-11-01', 31200);
-select is((household_balance('00000000-0000-0000-0000-0000000000b4', '2026-11-20 12:00+01')->>'accrued')::int, 2600, 'start november: alleen november opgebouwd');
-select is((household_balance('00000000-0000-0000-0000-0000000000b4', '2026-10-20 12:00+02')->>'available')::int, 0, 'voor de startmaand: geen tegoed');
-select is((household_balance('00000000-0000-0000-0000-0000000000b4', '2026-10-20 12:00+02')->>'can_advance')::boolean, false, 'voor de startmaand: geen voorschot');
+select is((household_balance('00000000-0000-0000-0000-0000000000b4', '2026-11-20 12:00+01')->>'accrued')::int, 2400, 'start november: 4 weken opgebouwd op 20 november');
+select is((household_balance('00000000-0000-0000-0000-0000000000b4', '2026-10-20 12:00+02')->>'available')::int, 0, 'voor de startweek: geen tegoed');
+select is((household_balance('00000000-0000-0000-0000-0000000000b4', '2026-10-20 12:00+02')->>'can_advance')::boolean, false, 'voor de startweek: geen voorschot');
+select is((household_balance('00000000-0000-0000-0000-0000000000b4', '2026-10-20 12:00+02')->>'week_allowance')::int, 0, 'voor de startweek: geen weektegoed');
 
--- h5: voorschot in maart
+-- h5: voorschot in de week van maandag 9 maart
 insert into households (id, name, start_month, budget_override) values
   ('00000000-0000-0000-0000-0000000000b5', 'Familie Voorschot', '2026-01-01', 31200);
-insert into advances (household_id, month, amount) values ('00000000-0000-0000-0000-0000000000b5', '2026-03-01', 2600);
-select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-15 12:00+01')->>'available')::int, 10400, 'maart met voorschot: 7.800 + 2.600');
-select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-15 12:00+01')->>'can_advance')::boolean, false, 'maart: al een voorschot deze maand');
-select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-15 12:00+01')->>'month_budget')::int, 5200, 'maart: maandbudget 2.600 + voorschot 2.600');
-select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-04-15 12:00+02')->>'available')::int, 10400, 'april: tegoed van april was al gebruikt');
-select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-04-15 12:00+02')->>'can_advance')::boolean, false, 'april: geen voorschot in de maand na een voorschot');
-select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-04-15 12:00+02')->>'month_budget')::int, 0, 'april: maandbudget 0');
-select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-05-15 12:00+02')->>'can_advance')::boolean, true, 'mei: voorschot kan weer');
-select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-05-15 12:00+02')->>'available')::int, 13000, 'mei: 5 maanden opgebouwd');
+insert into advances (household_id, week, amount) values ('00000000-0000-0000-0000-0000000000b5', '2026-03-09', 600);
+select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-12 12:00+01')->>'available')::int, 7200, 'week met voorschot: 6.600 + 600');
+select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-12 12:00+01')->>'can_advance')::boolean, false, 'al een voorschot deze week');
+select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-12 12:00+01')->>'week_budget')::int, 1200, 'weekbudget 600 + voorschot 600');
+select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-19 12:00+01')->>'available')::int, 7200, 'week erna: het tegoed van deze week was al gebruikt');
+select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-19 12:00+01')->>'can_advance')::boolean, false, 'geen voorschot in de week na een voorschot');
+select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-19 12:00+01')->>'week_budget')::int, 0, 'week na het voorschot: weekbudget 0');
+select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-26 12:00+01')->>'can_advance')::boolean, true, 'twee weken later: voorschot kan weer');
+select is((household_balance('00000000-0000-0000-0000-0000000000b5', '2026-03-26 12:00+01')->>'available')::int, 7800, 'twee weken later: 13 weken opgebouwd');
 
--- h6: voorschot in december leent januari
+-- h6: voorschot in de laatste week van het jaar leent week 1 van het nieuwe jaar
 insert into households (id, name, start_month, budget_override) values
-  ('00000000-0000-0000-0000-0000000000b6', 'Familie December', '2026-01-01', 31200);
-insert into advances (household_id, month, amount) values ('00000000-0000-0000-0000-0000000000b6', '2026-12-01', 2600);
-select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2026-12-15 12:00+01')->>'available')::int, 33800, 'december met voorschot: 31.200 + 2.600');
-select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2027-01-05 12:00+01')->>'available')::int, 0, 'januari na december-voorschot: 2.600 - 2.600 = 0');
-select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2027-01-05 12:00+01')->>'can_advance')::boolean, false, 'januari na december-voorschot: geen nieuw voorschot');
-select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2027-02-05 12:00+01')->>'available')::int, 2600, 'februari na december-voorschot: januari blijft verbruikt (2.600, niet 5.200)');
-select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2027-06-05 12:00+02')->>'available')::int, 13000, 'juni na december-voorschot: 15.600 − 2.600 = 13.000');
+  ('00000000-0000-0000-0000-0000000000b6', 'Familie Jaarwissel', '2026-01-01', 31200);
+insert into advances (household_id, week, amount) values ('00000000-0000-0000-0000-0000000000b6', '2026-12-28', 600);
+select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2026-12-30 12:00+01')->>'available')::int, 32400, 'laatste week met voorschot: 53 weken (31.800) + 600');
+select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2027-01-06 12:00+01')->>'available')::int, 0, 'week 1 na het voorschot: 600 - 600 = 0');
+select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2027-01-06 12:00+01')->>'can_advance')::boolean, false, 'week 1 na het voorschot: geen nieuw voorschot');
+select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2027-01-13 12:00+01')->>'available')::int, 600, 'week 2: week 1 blijft verbruikt (600, niet 1.200)');
+select is((household_balance('00000000-0000-0000-0000-0000000000b6', '2027-06-02 12:00+02')->>'available')::int, 12600, 'juni: 22 weken (13.200) - 600 = 12.600');
 
 -- ---------------------------------------------------------------------------
 -- Registreren als lid (authenticated)
 -- ---------------------------------------------------------------------------
--- h2: krap budget: 12 per jaar = 1 per maand, start deze maand
+-- h2: krap budget: 52 per jaar = 1 per week. Wat sinds de startmaand is opgebouwd is
+-- al opgemaakt op 1 punt na (in een eerdere week), zodat het saldo nu precies 1 is.
 insert into households (id, name, start_month, budget_override, auth_user_id) values
-  ('00000000-0000-0000-0000-0000000000b2', 'Familie Krap', date_trunc('month', now() at time zone 'Europe/Amsterdam')::date, 12, '00000000-0000-0000-0000-0000000000a2');
+  ('00000000-0000-0000-0000-0000000000b2', 'Familie Krap', date_trunc('month', now() at time zone 'Europe/Amsterdam')::date, 52, '00000000-0000-0000-0000-0000000000a2');
+insert into visits (id, household_id, entrance_id, started_at, ended_at, status) values
+  ('00000000-0000-0000-0000-0000000d0002', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000e001', now() - interval '8 days', now() - interval '8 days', 'closed');
+insert into scans (visit_id, household_id, product_id, points, quantity, created_at)
+select '00000000-0000-0000-0000-0000000d0002', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000f001',
+       (household_balance('00000000-0000-0000-0000-0000000000b2')->>'available')::int - 1, 1,
+       (date_trunc('week', now() at time zone 'Europe/Amsterdam') - interval '1 day') at time zone 'Europe/Amsterdam';
+select is((household_balance('00000000-0000-0000-0000-0000000000b2')->>'available')::int, 1, 'krap huishouden: saldo 1');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
@@ -127,11 +155,14 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 
 select is(register_scan('ONBEKEND')->>'error', 'UNKNOWN_PRODUCT', 'onbekende code');
 
-create temp table before_scan as select (household_balance('00000000-0000-0000-0000-0000000000b1')->>'available')::int as v;
+create temp table before_scan as select (household_balance('00000000-0000-0000-0000-0000000000b1')->>'available')::int as v,
+                                        (household_balance('00000000-0000-0000-0000-0000000000b1')->>'week_left')::int as w;
 create temp table scan1 as select register_scan('t3') as r;
 select is((select (r->>'ok')::boolean from scan1), true, 'scan lukt met kleine letters');
 select is((select (r->'balance'->>'available')::int from scan1), (select v - 3 from before_scan), 'saldo daalt direct met 3 punten');
+select is((select (r->'balance'->>'week_left')::int from scan1), (select w - 3 from before_scan), 'over deze week daalt ook met 3 punten');
 select is((select r->'product'->>'name' from scan1), 'Test drie', 'resultaat bevat het product');
+select is((select sum((c->>'spent_week')::int)::int from jsonb_array_elements(my_overview()->'categories') c), 3, 'overzicht: 3 punten deze week per categorie');
 
 select is((register_scan('TMAX')->>'ok')::boolean, true, 'eerste van max-product lukt');
 select is(register_scan('TMAX')->>'error', 'MAX_REACHED', 'tweede van max-product: maximum bereikt');
@@ -147,11 +178,11 @@ set local role authenticated;
 
 select is(register_scan('T3')->>'error', 'INSUFFICIENT', '3 punten met saldo 1: te weinig');
 select is((register_scan('T3')->>'can_advance')::boolean, false, 'voorschot van 1 helpt niet bij 3 punten');
-select is((register_scan('T2')->>'can_advance')::boolean, true, '2 punten: voorschot van volgende maand helpt');
+select is((register_scan('T2')->>'can_advance')::boolean, true, '2 punten: voorschot van volgende week helpt');
 select is((register_scan('T2', true)->>'advance_used')::boolean, true, 'met voorschot lukt de scan');
 select is((household_balance('00000000-0000-0000-0000-0000000000b2')->>'available')::int, 0, 'saldo precies op');
 select is(register_scan('T1')->>'error', 'INSUFFICIENT', 'saldo op: volgende scan geweigerd');
-select is((register_scan('T1', true)->>'ok')::boolean, false, 'tweede voorschot in dezelfde maand kan niet');
+select is((register_scan('T1', true)->>'ok')::boolean, false, 'tweede voorschot in dezelfde week kan niet');
 
 -- afronden bij de kassa (de server roept dit aan als service role), daarna niet meer terugleggen
 set local role service_role;

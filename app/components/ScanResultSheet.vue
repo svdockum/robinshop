@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ScanResult } from '~/composables/useScanFlow'
 import { balanceBeforeScan } from '~/utils/budget'
-import { formatPoints, monthName, pointsLabel } from '~/utils/format'
+import { formatPoints, pointsLabel } from '~/utils/format'
 
 /**
  * Resultaat van een scan. Beeld eerst: stippen voor punten, iconen voor acties,
@@ -10,18 +10,13 @@ import { formatPoints, monthName, pointsLabel } from '~/utils/format'
 const props = defineProps<{ result: ScanResult, busy?: boolean }>()
 const emit = defineEmits<{ close: [], advance: [], another: [], undo: [scanId: string] }>()
 
-const nextMonth = computed(() => {
-  const d = new Date()
-  return monthName(new Date(d.getFullYear(), d.getMonth() + 1, 1))
-})
-
 /** Saldo vóór deze scan, zodat het zichtbaar kan aftellen. */
 const before = computed(() => props.result.kind === 'scanned'
   ? balanceBeforeScan({
       after: props.result.balance.available,
       points: props.result.product.points,
       advanceUsed: props.result.advanceUsed,
-      advanceThisMonth: props.result.balance.advance_this_month,
+      advanceThisWeek: props.result.balance.advance_this_week,
     })
   : 0)
 const missing = computed(() => props.result.kind === 'insufficient'
@@ -56,7 +51,7 @@ const missing = computed(() => props.result.kind === 'insufficient'
       <span class="sr-only">punten</span>
       <InfoTip
         v-if="result.advanceUsed"
-        :text="`Je gebruikt nu punten van ${nextMonth}.`"
+        :text="'Je gebruikt nu punten van volgende week.'"
         class="ml-auto h-10 w-10 rounded-full bg-beige/15"
       >
         <RIcon name="calendar-next" class="h-6 w-6" />
@@ -110,7 +105,7 @@ const missing = computed(() => props.result.kind === 'insufficient'
     </dl>
     <p class="sr-only">{{ result.product.name }} kost {{ pointsLabel(result.product.points) }}. Je hebt nog {{ pointsLabel(result.balance.available) }}.</p>
 
-    <!-- Voorschot: het kalenderblad van volgende maand schuift erbij -->
+    <!-- Voorschot: het kalenderblad van volgende week schuift erbij -->
     <div v-if="result.canAdvance" class="anim-slide-in mt-5 rounded-2xl bg-beige p-4" style="animation-delay: 700ms">
       <div class="flex items-center gap-3">
         <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-groen text-beige">
@@ -119,15 +114,15 @@ const missing = computed(() => props.result.kind === 'insufficient'
         <PointsDots :count="result.advanceAmount" variant="have" :max="10" :delay="900" class="min-w-0" />
         <InfoTip
           class="ml-auto"
-          :text="`Gebruik nu alvast punten van ${nextMonth}. Die maand krijg je ze dan niet nog een keer.`"
+          :text="'Gebruik nu alvast punten van volgende week. Die week krijg je ze dan niet nog een keer.'"
         />
       </div>
-      <!-- Punten van volgende maand → naar je saldo van nu -->
+      <!-- Punten van volgende week → naar je saldo van nu -->
       <button
         type="button"
         class="btn-accent mt-3 w-full !gap-2"
         :disabled="busy"
-        :aria-label="`Gebruik ${pointsLabel(result.advanceAmount)} van ${nextMonth}`"
+        :aria-label="`Gebruik ${pointsLabel(result.advanceAmount)} van volgende week`"
         @click="emit('advance')"
       >
         <RIcon name="calendar-next" class="h-7 w-7" />
@@ -137,7 +132,7 @@ const missing = computed(() => props.result.kind === 'insufficient'
       </button>
     </div>
 
-    <!-- Geen voorschot mogelijk: terugleggen, volgende maand zijn er weer punten -->
+    <!-- Geen voorschot mogelijk: terugleggen, volgende week zijn er weer punten -->
     <div v-else class="mt-5 flex items-center gap-3 rounded-2xl bg-beige p-4">
       <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-koraal text-white">
         <RIcon name="hand-back" class="h-7 w-7" />
@@ -147,7 +142,7 @@ const missing = computed(() => props.result.kind === 'insufficient'
         <RIcon name="arrow-right" class="h-5 w-5 text-koraal" />
         <RIcon name="wallet" class="h-8 w-8" />
       </span>
-      <InfoTip class="ml-auto" text="Leg het product terug. Volgende maand heb je weer punten." />
+      <InfoTip class="ml-auto" text="Leg het product terug. Volgende week heb je weer punten." />
     </div>
 
     <button type="button" class="btn-outline mt-3 w-full" aria-label="Verder scannen" @click="emit('close')">
@@ -214,17 +209,23 @@ const missing = computed(() => props.result.kind === 'insufficient'
     </button>
   </section>
 
-  <!-- Melding: wat er mis is als beeld, de tekst achter de ⓘ -->
+  <!--
+    Melding: wat er mis is als beeld, met de korte titel in beeld. Zonder titel en met een
+    groene ✓ leek een geweigerde scan (bijv. nog niet ingecheckt) op "gelukt".
+  -->
   <section v-else class="anim-nudge rounded-3xl bg-zand p-6" aria-live="assertive">
     <div class="flex items-center gap-4">
-      <span class="anim-pop flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-koraal text-white">
+      <span class="anim-pop relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-koraal text-white">
         <RIcon :name="result.icon" class="h-11 w-11" />
+        <span class="absolute -right-1 -bottom-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-zand bg-groen text-beige" aria-hidden="true">
+          <RIcon name="cross" class="h-5 w-5" />
+        </span>
       </span>
-      <InfoTip :text="`${result.title}. ${result.message}`" class="ml-auto h-14 w-14 shrink-0 rounded-full bg-beige">
+      <h2 class="min-w-0 flex-1 font-display text-3xl leading-tight">{{ result.title }}</h2>
+      <InfoTip :text="result.message" class="h-14 w-14 shrink-0 rounded-full bg-beige">
         <RIcon name="info" class="h-9 w-9" />
       </InfoTip>
     </div>
-    <h2 class="sr-only">{{ result.title }}</h2>
     <p class="sr-only">{{ result.message }}</p>
     <!-- Wat je nu kunt doen -->
     <div v-if="result.next?.length" class="anim-rise mt-5 flex items-center justify-center gap-4 rounded-2xl bg-beige p-4" style="animation-delay: 150ms" aria-hidden="true">
@@ -233,8 +234,8 @@ const missing = computed(() => props.result.kind === 'insufficient'
         <RIcon :name="icon" class="h-12 w-12" />
       </template>
     </div>
-    <button type="button" class="btn-primary mt-5 w-full" aria-label="Oké" @click="emit('close')">
-      <RIcon name="check" class="h-8 w-8" />
+    <button type="button" class="btn-outline mt-5 w-full" aria-label="Terug naar de scanner" @click="emit('close')">
+      <RIcon name="scan" class="h-8 w-8" />
     </button>
   </section>
 </template>

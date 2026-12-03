@@ -77,7 +77,7 @@ async function printCards() {
             <th class="p-3">Naam</th>
             <th class="p-3">Gezinsleden</th>
             <th class="p-3 text-right">Jaarbudget</th>
-            <th class="p-3 text-right">Per maand</th>
+            <th class="p-3 text-right">Per week</th>
             <th class="p-3 text-right">Saldo</th>
             <th class="p-3">Inloggen</th>
           </tr>
@@ -91,7 +91,7 @@ async function printCards() {
             </td>
             <td class="p-3">{{ h.members }}</td>
             <td class="p-3 text-right">{{ formatPoints(h.balance.year_budget) }}</td>
-            <td class="p-3 text-right">{{ formatPoints(h.balance.month_allowance) }}</td>
+            <td class="p-3 text-right">{{ formatPoints(h.balance.week_allowance) }}</td>
             <td class="p-3 text-right font-display text-2xl" :class="h.balance.available < 0 ? 'text-koraal-donker' : ''">{{ formatPoints(h.balance.available) }}</td>
             <td class="p-3 text-sm">{{ h.email ? 'Pas + e-mail' : 'Pas' }}</td>
           </tr>

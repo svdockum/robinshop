@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { describeMembers, formatPoints, monthName, pointsLabel } from '~/utils/format'
+import { describeMembers, formatPoints, pointsLabel } from '~/utils/format'
 
 useHead({ title: 'Home · Robin' })
 
@@ -9,7 +9,6 @@ const { error } = await useAsyncData('overview', () => refresh())
 const balance = computed(() => overview.value?.balance)
 const visit = computed(() => overview.value?.visit)
 const members = computed(() => overview.value?.members ?? [])
-const month = monthName()
 
 const membersText = computed(() =>
   `${members.value.length === 1 ? '1 gezinslid' : `${members.value.length} gezinsleden`}: ${describeMembers(members.value)}`)
@@ -75,25 +74,25 @@ function onVisible() {
         </NuxtLink>
       </section>
 
-      <!-- Eetpunten: per jaar (12 × kalender) en per maand (1 kalender) -->
+      <!-- Eetpunten: per jaar (52 weken) en per week (kalender met 7) -->
       <section class="card-groen anim-rise relative" style="animation-delay: 60ms" aria-label="Jullie eetpunten">
         <InfoTip
           class="absolute top-2 right-2"
-          :text="`Jullie eetpunten: ${formatPoints(balance.year_budget)} per jaar, dat is ${formatPoints(balance.month_allowance)} per maand.`"
+          :text="`Jullie eetpunten: ${formatPoints(balance.year_budget)} per jaar, dat is ${formatPoints(balance.week_allowance)} per week. Elke maandag komen er nieuwe punten bij.`"
         />
         <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 text-center">
           <div>
             <p class="flex items-center justify-center gap-1.5" aria-hidden="true">
-              <span class="font-display text-3xl leading-none">12×</span><RIcon name="calendar" class="h-9 w-9" />
+              <span class="font-display text-3xl leading-none">52×</span><RIcon name="calendar-week" class="h-9 w-9" />
             </p>
             <p class="mt-1 font-display text-5xl"><AnimatedNumber :value="balance.year_budget" :from="0" :duration="900" /></p>
             <p class="sr-only">per jaar</p>
           </div>
           <span class="h-20 w-0.5 self-center bg-beige/70" aria-hidden="true" />
           <div>
-            <p class="flex items-center justify-center" aria-hidden="true"><RIcon name="calendar" class="h-9 w-9" /></p>
-            <p class="mt-1 font-display text-5xl"><AnimatedNumber :value="balance.month_allowance" :from="0" :duration="900" :delay="120" /></p>
-            <p class="sr-only">per maand</p>
+            <p class="flex items-center justify-center" aria-hidden="true"><RIcon name="calendar-week" class="h-9 w-9" /></p>
+            <p class="mt-1 font-display text-5xl"><AnimatedNumber :value="balance.week_allowance" :from="0" :duration="900" :delay="120" /></p>
+            <p class="sr-only">per week</p>
           </div>
         </div>
       </section>
@@ -117,21 +116,21 @@ function onVisible() {
         <InfoTip class="ml-auto" :text="membersText" />
       </section>
 
-      <!-- Zo eten we deze maand: per soort eten -->
+      <!-- Deze week: wat er nog over is (telt af bij elke scan) en per soort eten -->
       <section v-if="overview.categories?.length" class="anim-rise" style="animation-delay: 180ms">
-        <h2 class="sr-only">Zo eten we in {{ month }}</h2>
+        <h2 class="sr-only">Jullie punten deze week</h2>
         <div class="mb-3 flex items-center gap-3">
           <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-groen text-beige"><RIcon name="utensils" class="h-7 w-7" /></span>
-          <RIcon name="calendar" class="h-8 w-8 shrink-0" />
+          <RIcon name="calendar-week" class="h-8 w-8 shrink-0" />
           <p class="font-display text-3xl leading-none" aria-hidden="true">
-            {{ formatPoints(balance.spent_month) }} <span class="opacity-60">/ {{ formatPoints(balance.month_budget) }}</span>
+            <AnimatedNumber :value="balance.week_left" /> <span class="opacity-60">/ {{ formatPoints(balance.week_budget) }}</span>
           </p>
           <InfoTip
             class="ml-auto"
-            :text="`Zo eten we in ${month}. Gebruikt deze maand: ${formatPoints(balance.spent_month)} van ${formatPoints(balance.month_budget)} punten. Tik op een plaatje voor de naam.`"
+            :text="`Nog ${formatPoints(balance.week_left)} van ${formatPoints(balance.week_budget)} punten over deze week. De balken laten zien hoeveel je deze week per soort eten gebruikte. Tik op een plaatje voor de naam.`"
           />
         </div>
-        <CategoryBars :categories="overview.categories" :scale="Math.max(balance.month_budget / 2, 1)" />
+        <CategoryBars :categories="overview.categories" :scale="Math.max(balance.week_budget / 2, 1)" />
       </section>
 
       <SaldoCard :balance="balance" class="anim-rise" style="animation-delay: 240ms" />

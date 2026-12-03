@@ -12,8 +12,9 @@ boodschappen en betalen met **eetpunten**. Nuxt 4 + Supabase, gehost op Vercel.
 5. **Kassa**: scan de wisselende kassacode (`/display/kassa?key=…`). Het bezoek is afgerond.
 
 Eetpunten: jaarbudget = som per gezinslid (13+: 7.280 · 9–12: 6.240 · 4–8: 5.200), of handmatig.
-Per maand komt er jaarbudget ÷ 12 bij; wat je niet gebruikt schuift door binnen het jaar.
-Te weinig punten? Dan kun je één keer het budget van volgende maand gebruiken (niet twee maanden achter elkaar).
+Elke maandag komt er jaarbudget ÷ 52 bij (140 · 120 · 100 per persoon); wat je niet gebruikt schuift door
+binnen het jaar. Het jaar begint op de maandag van week 1 (de week met 4 januari).
+Te weinig punten? Dan kun je één keer het budget van volgende week gebruiken (niet twee weken achter elkaar).
 
 ## Beheer: `/robinadmin`
 
